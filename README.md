@@ -15,6 +15,21 @@ It preserves the complete API response in every file, adds normalized code and t
 
 ## Build and run
 
+With [`just`](https://github.com/casey/just) installed, run `just` to list the project commands. Common recipes are:
+
+```bash
+just build
+just release
+just verify
+just run https://github.com/OWNER/REPO/pull/123
+just run-force https://github.com/OWNER/REPO/pull/123 ./pr-comments
+just install
+```
+
+`just install` runs `cargo install --path . --locked --force`, placing or updating `gh-pr-comments-fetch` in Cargo's global binary directory. Remove it with `just uninstall`.
+
+Without `just`, use Cargo directly:
+
 ```bash
 cargo build --release
 ./target/release/gh-pr-comments-fetch https://github.com/OWNER/REPO/pull/123
@@ -43,4 +58,3 @@ Open `pr-comments/index.md` first. Each row links both to GitHub and to a stable
 Review records are filtered deliberately: approvals and change requests are always retained; commented reviews are retained only when they have a body; dismissed reviews, pending reviews, and empty wrappers around inline comments are omitted. Known bot index comments are kept but categorized separately.
 
 The exporter does not query GraphQL thread state. A textually unreplied inline root in the action queue may already be resolved in GitHub's UI.
-
