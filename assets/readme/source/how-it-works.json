@@ -1,0 +1,166 @@
+{
+  "schema_version": 2,
+  "diagram_type": "workflow",
+  "meta": {
+    "title": "How gh-pr-comments-fetch exports a pull request",
+    "locale": "en",
+    "quality_profile": "showcase",
+    "output": "how-it-works.html",
+    "repository": {
+      "url": "https://github.com/vimkim/gh-pr-comments-fetch.git",
+      "provider": "github",
+      "revision": "a8ac59eb13c4555d3e8a189a3a01aef13529e277"
+    },
+    "legend": {
+      "entries": {
+        "frontend": { "label": "CLI entry" },
+        "backend": { "label": "Fetch & render" },
+        "security": { "label": "Guard & rollback" },
+        "database": { "label": "Output directory" }
+      }
+    }
+  },
+  "lanes": [
+    { "id": "entry", "label": "CLI Entry & Checks" },
+    { "id": "pipeline", "label": "Concurrent Fetch & Staging" },
+    { "id": "safety", "label": "Guards & Rollback", "variant": "exception" }
+  ],
+  "phases": [
+    { "id": "intake", "label": "1. Validate", "fromCol": 0, "toCol": 1 },
+    { "id": "fetch", "label": "2. Fetch & Filter", "fromCol": 2, "toCol": 3, "variant": "emphasis" },
+    { "id": "commit", "label": "3. Stage & Swap", "fromCol": 4, "toCol": 5, "variant": "dashed" }
+  ],
+  "mainPath": [
+    "cli_parse",
+    "validate_out",
+    "fetch_apis",
+    "filter_sort",
+    "stage_render",
+    "install_export"
+  ],
+  "nodes": [
+    {
+      "id": "cli_parse",
+      "lane": "entry",
+      "col": 0,
+      "type": "frontend",
+      "label": "Parse PR URL",
+      "sublabel": "Cli + PrRef::parse",
+      "sources": [
+        { "path": "src/main.rs", "line": 9, "end_line": 24 },
+        { "path": "src/lib.rs", "line": 26, "end_line": 57 }
+      ]
+    },
+    {
+      "id": "validate_out",
+      "lane": "entry",
+      "col": 1,
+      "type": "security",
+      "label": "Output & gh Auth",
+      "sublabel": "--force + gh auth status",
+      "sources": [
+        { "path": "src/lib.rs", "line": 157, "end_line": 169 },
+        { "path": "src/lib.rs", "line": 241, "end_line": 253 }
+      ]
+    },
+    {
+      "id": "fetch_apis",
+      "lane": "pipeline",
+      "col": 2,
+      "type": "backend",
+      "label": "Fetch PR & 3 APIs",
+      "sublabel": "scoped threads + paginate",
+      "sources": [
+        { "path": "src/lib.rs", "line": 171, "end_line": 214 },
+        { "path": "src/lib.rs", "line": 261, "end_line": 276 }
+      ]
+    },
+    {
+      "id": "filter_sort",
+      "lane": "pipeline",
+      "col": 3,
+      "type": "backend",
+      "label": "Filter & Classify",
+      "sublabel": "reviews + bot markers",
+      "sources": [
+        { "path": "src/lib.rs", "line": 216, "end_line": 239 },
+        { "path": "src/lib.rs", "line": 292, "end_line": 307 }
+      ]
+    },
+    {
+      "id": "stage_render",
+      "lane": "pipeline",
+      "col": 4,
+      "type": "backend",
+      "label": "Stage Markdown",
+      "sublabel": "comments + index + guides",
+      "sources": [
+        { "path": "src/lib.rs", "line": 309, "end_line": 350 },
+        { "path": "src/lib.rs", "line": 385, "end_line": 445 }
+      ]
+    },
+    {
+      "id": "install_export",
+      "lane": "pipeline",
+      "col": 5,
+      "type": "database",
+      "label": "Swap into Output",
+      "sublabel": "pr-comments/ directory",
+      "sources": [
+        { "path": "src/lib.rs", "line": 352, "end_line": 383 }
+      ]
+    },
+    {
+      "id": "refuse_early",
+      "lane": "safety",
+      "col": 1,
+      "type": "security",
+      "label": "Fail Without Write",
+      "sublabel": "bad URL / exists / no gh",
+      "sources": [
+        { "path": "src/lib.rs", "line": 157, "end_line": 169 },
+        { "path": "src/lib.rs", "line": 241, "end_line": 253 }
+      ]
+    },
+    {
+      "id": "abort_restore",
+      "lane": "safety",
+      "col": 4,
+      "type": "security",
+      "label": "Abort or Restore",
+      "sublabel": "dup ID / backup rollback",
+      "sources": [
+        { "path": "src/lib.rs", "line": 324, "end_line": 333 },
+        { "path": "src/lib.rs", "line": 366, "end_line": 381 }
+      ]
+    }
+  ],
+  "edges": [
+    { "id": "parse-to-validate", "from": "cli_parse", "to": "validate_out", "label": "PrRef", "variant": "emphasis" },
+    { "id": "validate-to-fetch", "from": "validate_out", "to": "fetch_apis", "label": "ready", "variant": "emphasis" },
+    { "id": "validate-to-refuse", "from": "validate_out", "to": "refuse_early", "label": "blocked", "variant": "security", "role": "error" },
+    { "id": "fetch-to-filter", "from": "fetch_apis", "to": "filter_sort", "label": "3 JSON lists", "variant": "emphasis" },
+    { "id": "filter-to-stage", "from": "filter_sort", "to": "stage_render", "label": "sorted comments", "variant": "emphasis" },
+    { "id": "stage-to-install", "from": "stage_render", "to": "install_export", "label": "staged dir", "variant": "emphasis" },
+    { "id": "stage-to-abort", "from": "stage_render", "to": "abort_restore", "label": "dup ID or rename err", "variant": "security", "role": "error" },
+    { "id": "abort-to-install", "from": "abort_restore", "to": "install_export", "label": "restore backup", "variant": "dashed", "role": "branch" }
+  ],
+  "cards": [
+    {
+      "dot": "cyan",
+      "title": "Three REST Endpoints",
+      "items": [
+        "Fetches pulls/{n}/comments, pulls/{n}/reviews, and issues/{n}/comments in parallel",
+        "Preserves the full raw JSON object inside every generated Markdown file"
+      ]
+    },
+    {
+      "dot": "rose",
+      "title": "Safe Replacement & Scope",
+      "items": [
+        "Stages files in a temp directory and restores the backup if --force swap fails",
+        "Does not query GraphQL reviewThreads.isResolved for thread resolution state"
+      ]
+    }
+  ]
+}
